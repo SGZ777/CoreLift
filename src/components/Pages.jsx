@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { TIPOS, dt, hm } from '../lib'
+
+const API_BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
 
 function Manutencoes({ dados, servicos, onSolicitar, onConsertado }) {
   const elevadores = useMemo(() => TIPOS.map((nome, tipo) => {
@@ -29,38 +31,46 @@ function Manutencoes({ dados, servicos, onSolicitar, onConsertado }) {
 }
 
 function Usuario() {
-  const [perfil, setPerfil] = useState(() => {
-    try { return { nome: 'Usuário CoreLift', email: '', ...(JSON.parse(localStorage.getItem('corelift-perfil') || '{}')) } } catch { return { nome: 'Usuário CoreLift', email: '' } }
-  })
-  const [salvo, setSalvo] = useState(false)
-  const salvar = event => {
-    event.preventDefault()
-    localStorage.setItem('corelift-perfil', JSON.stringify(perfil))
-    setSalvo(true)
-    window.setTimeout(() => setSalvo(false), 2500)
-  }
+  const [usuarios, setUsuarios] = useState([])
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`${API_BASE}/usuarios`, { signal: controller.signal })
+      .then(resposta => {
+        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`)
+        return resposta.json()
+      })
+      .then(linhas => {
+        if (!Array.isArray(linhas)) throw new Error('Formato de resposta inválido')
+        setUsuarios(linhas)
+      })
+      .catch(error => {
+        if (error.name !== 'AbortError') setErro(error.message)
+      })
+      .finally(() => setCarregando(false))
+    return () => controller.abort()
+  }, [])
 
   return (
     <>
-      <header className="mb-4"><h1 className="h3 fw-bold mb-1">Usuário</h1><p className="text-secondary mb-0">Gerencie as informações do seu perfil.</p></header>
-      <div className="row g-3">
-        <div className="col-12 col-xl-4"><section className="card shadow-sm h-100"><div className="card-body text-center py-4">
-          <div className="profile-avatar mx-auto mb-3"><i className="bi bi-person-fill" /></div><h2 className="h5 fw-bold mb-1">{perfil.nome || 'Seu nome'}</h2><p className="text-secondary mb-3">{perfil.email || 'E-mail não informado'}</p><span className="badge text-bg-primary">Perfil de acesso</span>
-        </div></section></div>
-        <div className="col-12 col-xl-8"><section className="card shadow-sm"><div className="card-body p-4">
-          <h2 className="h6 fw-bold mb-1">Informações pessoais</h2><p className="small text-secondary mb-4">Atualize os dados exibidos no seu perfil.</p>
-          <form onSubmit={salvar}>
-            <div className="mb-3"><label className="form-label" htmlFor="nomeUsuario">Nome</label><input className="form-control" id="nomeUsuario" value={perfil.nome} onChange={e => setPerfil({ ...perfil, nome: e.target.value })} required /></div>
-            <div className="mb-4"><label className="form-label" htmlFor="emailUsuario">E-mail</label><input className="form-control" id="emailUsuario" type="email" placeholder="voce@exemplo.com" value={perfil.email} onChange={e => setPerfil({ ...perfil, email: e.target.value })} /></div>
-            <div className="d-flex align-items-center gap-3"><button className="btn btn-primary" type="submit">Salvar alterações</button>{salvo && <span className="small text-success"><i className="bi bi-check-circle me-1" />Perfil salvo</span>}</div>
-          </form>
-          <p className="small text-secondary border-top pt-3 mt-4 mb-0">As alterações ficam salvas somente neste navegador.</p>
-        </div></section></div>
-      </div>
+      <header className="mb-4"><h1 className="h3 fw-bold mb-1">Usuários</h1><p className="text-secondary mb-0">Usuários cadastrados no sistema.</p></header>
+      <section className="card shadow-sm"><div className="card-body">
+        <h2 className="h6 fw-bold mb-3">Lista de usuários</h2>
+        {carregando && <div className="text-secondary" role="status"><span className="spinner-border spinner-border-sm me-2" />Carregando usuários...</div>}
+        {erro && <div className="alert alert-danger mb-0">Não foi possível carregar os usuários ({erro}).</div>}
+        {!carregando && !erro && usuarios.length === 0 && <p className="text-secondary mb-0">Nenhum usuário encontrado.</p>}
+        {!carregando && !erro && usuarios.length > 0 && <div className="table-responsive"><table className="table align-middle mb-0">
+          <thead><tr><th>Nome</th><th>E-mail</th></tr></thead>
+          <tbody>{usuarios.map((usuario, indice) => <tr key={usuario.id ?? usuario.usuarioId ?? `${usuario.email}-${indice}`}>
+            <td className="fw-semibold">{usuario.nome}</td><td>{usuario.email}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </div></section>
     </>
   )
 }
-
 export default function Pages({ pagina, dados, servicos, onSolicitar, onConsertado }) {
   if (pagina === 'Manutenções') return <Manutencoes dados={dados} servicos={servicos} onSolicitar={onSolicitar} onConsertado={onConsertado} />
   if (pagina === 'Usuário') return <Usuario />
