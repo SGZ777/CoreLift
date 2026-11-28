@@ -2,40 +2,52 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
 import { useRegistros } from './hooks/useRegistros'
+import { useManutencoes } from './hooks/useManutencoes'
 import { LIM, PER, TIPOS, avg, dt, f, hm } from './lib'
+import { autenticar } from './api'
 import Sidebar from './components/Sidebar'
 import Chart from './components/Chart'
 import Pages from './components/Pages'
 import { Alertas, Indicadores, Kpis, TiposLista } from './components/Panels'
+import Login from './components/Login'
 
 const Card = ({ titulo, children, className = '' }) => (
   <div className={`card h-100 shadow-sm ${className}`}><div className="card-body"><h2 className="h6 fw-bold mb-3">{titulo}</h2>{children}</div></div>
 )
 
-const lerServicos = () => {
-  try { return JSON.parse(localStorage.getItem('corelift-servicos') || '{}') } catch { return {} }
+export default function App() {
+  const [usuario, setUsuario] = useState(null)
+  const [authCarregando, setAuthCarregando] = useState(true)
+  const [erroLogin, setErroLogin] = useState('')
+
+  useEffect(() => { setAuthCarregando(false) }, [])
+
+  const entrar = async ({ nome, email }) => {
+    setErroLogin('')
+    try { setUsuario(await autenticar(nome, email)) }
+    catch (erro) { setErroLogin(erro.message) }
+  }
+
+  const sair = () => setUsuario(null)
+
+  if (authCarregando) return <main className="login-screen" role="status"><div className="text-center"><span className="spinner-border text-primary mb-3" /><p className="text-secondary mb-0">Verificando sessão...</p></div></main>
+  if (!usuario) return <Login onLogin={entrar} erro={erroLogin} />
+  return <Painel usuario={usuario} onLogout={sair} />
 }
 
-export default function App() {
+function Painel({ usuario, onLogout }) {
   const { dados, carregando, erro } = useRegistros()
+  const { servicos, erro: erroManutencoes, solicitar, concluir } = useManutencoes()
   const [per, setPer] = useState('tudo')
   const [tur, setTur] = useState(-1)
   const [tipo, setTipo] = useState(-1)
   const [met, setMet] = useState('temp')
   const [pagina, setPagina] = useState('Dashboard')
   const [exportando, setExportando] = useState(false)
-  const [servicos, setServicos] = useState(lerServicos)
   const dashboardRef = useRef(null)
   const [tema, setTema] = useState(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   useEffect(() => { document.documentElement.dataset.bsTheme = tema }, [tema])
   const alternaTema = () => setTema(t => (t === 'dark' ? 'light' : 'dark'))
-  const atualizarServico = (tipo, atualizacao) => {
-    setServicos(anterior => {
-      const novos = { ...anterior, [tipo]: { ...anterior[tipo], ...atualizacao } }
-      localStorage.setItem('corelift-servicos', JSON.stringify(novos))
-      return novos
-    })
-  }
   const baixarPdf = async () => {
     if (!dashboardRef.current || exportando) return
     setExportando(true)
@@ -73,7 +85,7 @@ export default function App() {
       </nav>
 
       <div className="d-lg-flex">
-        <Sidebar pagina={pagina} onNavigate={setPagina} />
+        <Sidebar pagina={pagina} onNavigate={setPagina} usuario={usuario} onLogout={onLogout} />
         <main ref={pagina === 'Dashboard' ? dashboardRef : null} className="flex-grow-1 min-w-0 p-3 p-lg-4">
           {pagina === 'Dashboard' ? <>
           <header className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
@@ -146,7 +158,10 @@ export default function App() {
               </section>
             </>
           )}
-          </> : <Pages pagina={pagina} dados={dados} servicos={servicos} onSolicitar={tipo => atualizarServico(tipo, { solicitadoEm: Date.now() })} onConsertado={tipo => atualizarServico(tipo, { resolvidoEm: Date.now() })} />}
+          </> : <>
+            {erroManutencoes && pagina === 'ManutenÃ§Ãµes' && <div className="alert alert-danger">NÃ£o foi possÃ­vel carregar as manutenÃ§Ãµes ({erroManutencoes}).</div>}
+            <Pages pagina={pagina} dados={dados} servicos={servicos} onSolicitar={solicitar} onConsertado={concluir} />
+          </>}
         </main>
       </div>
     </>

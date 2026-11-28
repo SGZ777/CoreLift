@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TIPOS, NM } from '../lib'
-
-const BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
-const URL_REGISTROS = import.meta.env.VITE_API_URL === '' ? '/registros.json' : `${BASE}/registros`
+import { apiFetch } from '../api'
 
 const semAcento = (s = '') => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 const TURNO = { manha: 0, tarde: 1, noite: 2 }
@@ -60,10 +58,9 @@ export function useRegistros() {
 
   useEffect(() => {
     const ac = new AbortController()
-    fetch(URL_REGISTROS, { signal: ac.signal })
-      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() })
+    apiFetch('/registros')
       .then(rows => setDados(rows.map(normaliza).filter(r => Number.isFinite(r.ts)).sort((a, b) => a.ts - b.ts)))
-      .catch(e => { if (e.name !== 'AbortError') setErro(e.message) })
+      .catch(e => { setErro(e.message) })
       .finally(() => setCarregando(false))
     return () => ac.abort()
   }, [])

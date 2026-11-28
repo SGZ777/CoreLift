@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TIPOS, dt, hm } from '../lib'
-
-const API_BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '')
+import { apiFetch } from '../api'
 
 function Manutencoes({ dados, servicos, onSolicitar, onConsertado }) {
   const elevadores = useMemo(() => TIPOS.map((nome, tipo) => {
@@ -37,11 +36,7 @@ function Usuario() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(`${API_BASE}/usuarios`, { signal: controller.signal })
-      .then(resposta => {
-        if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`)
-        return resposta.json()
-      })
+    apiFetch('/usuarios', { signal: controller.signal })
       .then(linhas => {
         if (!Array.isArray(linhas)) throw new Error('Formato de resposta inválido')
         setUsuarios(linhas)
