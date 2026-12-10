@@ -13,7 +13,6 @@
   <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white" />
   <img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white" />
   <img src="https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white" />
-  <img src="https://img.shields.io/badge/status-em%20desenvolvimento-yellow" />
 </p>
 
 ---
